@@ -647,7 +647,7 @@ namespace valheimCLI
                 AsyncCommands.StartClearView(x, z, Mathf.Clamp(radius, 1f, 120f), args.Context.AddString);
             }, isCheat: true);
 
-            new Terminal.ConsoleCommand("cli_mist", "Capture helper: switch every loaded Mistlands mist volume off or back on: cli_mist <off|on>. Volumes in zones loaded later need the command again", (Terminal.ConsoleEvent)delegate(Terminal.ConsoleEventArgs args)
+            new Terminal.ConsoleCommand("cli_mist", "Capture helper: switch the loaded Mistlands mist volumes off, or every switched-off volume back on: cli_mist <off|on>. Volumes in zones loaded later need the command again", (Terminal.ConsoleEvent)delegate(Terminal.ConsoleEventArgs args)
             {
                 if (args.Length < 2 || (!args[1].Equals("on", StringComparison.OrdinalIgnoreCase) && !args[1].Equals("off", StringComparison.OrdinalIgnoreCase)))
                 {
@@ -656,13 +656,13 @@ namespace valheimCLI
                 }
 
                 bool on = args[1].Equals("on", StringComparison.OrdinalIgnoreCase);
-                Mister[] misters = UnityEngine.Object.FindObjectsByType<Mister>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-                foreach (Mister mister in misters)
-                {
-                    mister.gameObject.SetActive(on);
-                }
+                // The Mister component only, never a GameObject or an inactive object (#19). "on" re-enables every
+                // switched-off volume on an active object, whichever command switched it off.
+                int changed = on
+                    ? MistVolumes.On(UnityEngine.Object.FindObjectsByType<Mister>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                    : MistVolumes.Off().Count;
 
-                args.Context.AddString($"OK: MIST volumes={misters.Length} state={(on ? "on" : "off")}");
+                args.Context.AddString($"OK: MIST volumes={changed} state={(on ? "on" : "off")}");
             }, isCheat: true);
 
             new Terminal.ConsoleCommand("cli_piece_health", "List building pieces near the local player with stored health, full health and the active damage visual: cli_piece_health [radius=30] [nameFilter]", (Terminal.ConsoleEvent)delegate(Terminal.ConsoleEventArgs args)

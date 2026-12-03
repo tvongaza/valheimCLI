@@ -39,6 +39,7 @@
     <Compile Include="../../Packs/Standard/TeleportTimeline.cs" Link="Source/TeleportTimeline.cs" />
     <Compile Include="../../Packs/Standard/TeleportTimingPolicy.cs" Link="Source/TeleportTimingPolicy.cs" />
     <Compile Include="../../Packs/Capture/CaptureCommands.cs" Link="Source/CaptureCommands.cs" />
+    <Compile Include="../../Source/MistVolumes.cs" Link="Source/MistVolumes.cs" />
     <Compile Include="../../Source/CommandArguments.cs" Link="Source/CommandArguments.cs" />
     <Compile Include="../../Packs/Standard/BuildPlacement.cs" Link="Source/BuildPlacement.cs" />
     <Compile Include="../../Packs/Standard/PlayerModes.cs" Link="Source/PlayerModes.cs" />

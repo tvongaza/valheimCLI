@@ -13,9 +13,9 @@ namespace valheimCLI.Observe
     /// A single in-flight visual review lease. Register <see cref="BeginCommand"/> and <see cref="RestoreCommand"/>
     /// together with <see cref="MistOffCommand"/>, and call <see cref="RestoreOnUnload"/> before disposing their
     /// extension registration. Begin only reads state; the runner then changes player safety, weather and camera for a
-    /// screenshot. Mist-off snapshots and changes each loaded volume in one game command, including zones loaded after
-    /// the player arrives. Restore puts the exact
-    /// starting values back, including mist volumes that were already inactive. A pre-existing free-fly camera is
+    /// screenshot. Mist-off switches off each registered mist volume in one game command, including zones loaded after
+    /// the player arrives, and remembers which. Restore puts the exact starting values back and switches back on only
+    /// the volumes mist-off switched. A pre-existing free-fly camera is
     /// refused because returning its pose reliably would need more state than the game exposes here.
     /// </summary>
     public static class ReviewState
@@ -29,7 +29,7 @@ namespace valheimCLI.Observe
             public bool God, Ghost, Debug, Fly, Cheats, DebugTimeEnabled;
             public float DebugTime;
             public string? DebugEnvironment;
-            public Dictionary<Mister, bool> Mist = new Dictionary<Mister, bool>();
+            public List<Mister> Mist = new List<Mister>(); // Volumes this review switched off.
             public ClutterSystem? Clutter;
             public Dictionary<ClutterSystem.Clutter, bool> ClutterEntries = new Dictionary<ClutterSystem.Clutter, bool>();
         }
@@ -63,7 +63,7 @@ namespace valheimCLI.Observe
             new ExtensionCommand(name, "Restore the owned client's review state: <run-id>", Restore,
                 role: ExtensionRole.Client, needsWorld: true);
 
-        /// <summary>Turn off loaded mist, recording each volume's own prior state: <c>review-mist-off &lt;run-id&gt;</c>.</summary>
+        /// <summary>Switch off the registered mist volumes and remember which, for restore: <c>review-mist-off &lt;run-id&gt;</c>.</summary>
         public static ExtensionCommand MistOffCommand(string name = "review-mist-off") =>
             new ExtensionCommand(name, "Hide mist for this review capture and remember each volume: <run-id>", MistOff,
                 role: ExtensionRole.Client, needsWorld: true);
@@ -96,15 +96,13 @@ namespace valheimCLI.Observe
             {
                 context.Fail("camera_busy", "release the existing free-fly camera before beginning review"); yield break;
             }
-            var mist = UnityEngine.Object.FindObjectsByType<Mister>(FindObjectsInactive.Include, FindObjectsSortMode.None)
-                .ToDictionary(volume => volume, volume => volume.gameObject.activeSelf);
             _active = new Snapshot
             {
                 Id = id, Player = player, Environment = environment, Camera = camera,
                 God = player.InGodMode(), Ghost = player.InGhostMode(), Debug = Player.m_debugMode,
                 Fly = player.InDebugFlyMode(), Cheats = Members.StaticField<bool>(typeof(Terminal), "m_cheat"),
                 DebugTimeEnabled = environment.m_debugTimeOfDay, DebugTime = environment.m_debugTime,
-                DebugEnvironment = environment.m_debugEnv, Mist = mist,
+                DebugEnvironment = environment.m_debugEnv,
             };
             _lastRestored = null;
             context.Succeed(Describe(_active, "begun"));
@@ -149,14 +147,11 @@ namespace valheimCLI.Observe
             if (!Id(context, out var id)) yield break;
             RetireChangedWorld();
             if (_active == null || _active.Id != id) { context.Fail("not_owned", "begin this review before changing mist"); yield break; }
-            var volumes = UnityEngine.Object.FindObjectsByType<Mister>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            foreach (var volume in volumes)
-            {
-                if (!_active.Mist.ContainsKey(volume)) _active.Mist.Add(volume, volume.gameObject.activeSelf);
-                volume.gameObject.SetActive(false);
-            }
+            // The Mister component of registered volumes only, never a GameObject (valheimCLI #19).
+            List<Mister> switched = MistVolumes.Off();
+            _active.Mist.AddRange(switched);
             context.Succeed(new Dictionary<string, object?> { ["source"] = "review-state", ["complete"] = true,
-                ["id"] = id, ["state"] = "mist-off", ["volumes"] = volumes.Length });
+                ["id"] = id, ["state"] = "mist-off", ["volumes"] = switched.Count });
         }
 
         internal static IEnumerator ClutterOff(ExtensionContext context)
@@ -190,6 +185,7 @@ namespace valheimCLI.Observe
 
         private static void RestoreNow(Snapshot snapshot)
         {
+            MistVolumes.On(snapshot.Mist); // First: the volumes outlive a changed player or camera, and later steps may throw.
             if (WorldChanged(snapshot))
                 throw new InvalidOperationException("the player, world environment or camera changed during review");
             if (Members.Field<bool>(snapshot.Camera, "m_freeFly")) snapshot.Camera.ToggleFreeFly();
@@ -205,8 +201,6 @@ namespace valheimCLI.Observe
             snapshot.Environment.m_debugTimeOfDay = snapshot.DebugTimeEnabled;
             snapshot.Environment.m_debugTime = snapshot.DebugTime;
             snapshot.Environment.m_debugEnv = snapshot.DebugEnvironment;
-            foreach (var entry in snapshot.Mist)
-                if (entry.Key != null && entry.Key.gameObject != null) entry.Key.gameObject.SetActive(entry.Value);
             if (snapshot.Clutter != null && snapshot.Clutter == ClutterSystem.instance)
             {
                 foreach (var entry in snapshot.ClutterEntries) entry.Key.m_enabled = entry.Value;
@@ -232,7 +226,7 @@ namespace valheimCLI.Observe
             ["god"] = snapshot.God, ["ghost"] = snapshot.Ghost, ["debug"] = snapshot.Debug,
             ["fly"] = snapshot.Fly, ["cheats"] = snapshot.Cheats,
             ["debugTimeEnabled"] = snapshot.DebugTimeEnabled, ["debugTime"] = snapshot.DebugTime,
-            ["debugEnvironment"] = snapshot.DebugEnvironment, ["mistVolumes"] = snapshot.Mist.Count,
+            ["debugEnvironment"] = snapshot.DebugEnvironment, ["mistVolumes"] = snapshot.Mist.Count, // Switched off by this review so far.
         };
     }
 }
