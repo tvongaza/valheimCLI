@@ -1,6 +1,6 @@
-YamlDotNet 16.2.1
+YamlDotNet 18.1.2
 https://github.com/aaubry/YamlDotNet
-Source revision: 7bed5cf0750c7ca58ba69ad8c07f6eb136080540
+Source revision: 96e95091cd4f554fe0e6b5adfdd78032aed87272
 
 The portable CLI includes YamlDotNet.dll. Its MIT license follows.
 

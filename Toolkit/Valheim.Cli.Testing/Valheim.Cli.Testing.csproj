@@ -6,7 +6,7 @@
   <ItemGroup>
     <Compile Include="../../CLI/Testing/*.cs" Link="Testing/%(Filename)%(Extension)" />
     <Compile Include="../../Source/Expectations.cs" Link="Shared/Expectations.cs" />
-    <PackageReference Include="YamlDotNet" Version="16.2.1" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup><None Include="../../LICENSE" Pack="true" PackagePath="" /><None Include="../../docs/client-library.md" Pack="true" PackagePath="README.md" /></ItemGroup>
 </Project>
